@@ -121,12 +121,31 @@ export async function refreshCommunityRepositories(options:{member?:string;year?
  return {pending,deferred,intervalSeconds:LIVE_REPOSITORY_TTL/1000};
 }
 
+const WARMUP_INTERVAL=60*1000;
 let warming=false;
-export async function warmRepositoryCache(){
+let warmupTimer:ReturnType<typeof setTimeout>|undefined;
+let lastWarmupAt=0;
+
+export function requestRepositoryCacheWarmup(){
+ if(warming||warmupTimer)return;
+ const delay=Math.max(0,WARMUP_INTERVAL-(Date.now()-lastWarmupAt));
+ warmupTimer=setTimeout(()=>{warmupTimer=undefined;void warmRepositoryCache()},delay);
+ warmupTimer.unref();
+}
+
+async function warmRepositoryCache(){
  if(warming)return;
- warming=true;
+ warming=true;lastWarmupAt=Date.now();
+ let hasDue=false;
  try{
   const due=await prisma.memberProfile.findMany({where:{isPublic:true,github:{not:null},OR:[{githubSummary:null},{githubSummary:repositoryRefreshDue()}]},select:{id:true},orderBy:{id:'asc'},take:100});
   for(const member of due)enqueueMember(member.id);
- }finally{warming=false}
+  hasDue=due.length>0;
+ }catch(error){
+  console.error({event:'repository_warmup_failed',message:error instanceof Error?error.message:String(error)});
+ }finally{
+  warming=false;
+  if(hasDue)warmupTimer=setTimeout(()=>{warmupTimer=undefined;void warmRepositoryCache()},WARMUP_INTERVAL);
+  warmupTimer?.unref();
+ }
 }

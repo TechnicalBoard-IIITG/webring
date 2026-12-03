@@ -6,7 +6,7 @@ const db=vi.hoisted(()=>({
  memberRepository:{deleteMany:vi.fn(),createMany:vi.fn()},$transaction:vi.fn()
 }));
 vi.mock('../src/lib/db.js',()=>({prisma:db}));
-import { syncMember,refreshCommunityRepositories } from '../src/lib/github.js';
+import { syncMember,refreshCommunityRepositories,requestRepositoryCacheWarmup } from '../src/lib/github.js';
 const member={id:'member-a',github:'owner',isPublic:true};
 const repo={id:123,full_name:'owner/project',owner:{login:'owner'},private:false,description:null,language:'TypeScript',stargazers_count:3,forks_count:0,pushed_at:new Date().toISOString(),fork:false,archived:false,size:100};
 beforeEach(()=>{
@@ -42,13 +42,13 @@ describe('automatic repository discovery',()=>{
   db.memberGitHubSummary.updateMany.mockResolvedValue({count:0});const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
   await syncMember('member-a');expect(fetcher).not.toHaveBeenCalled();
  });
- it('refreshes live metadata on a minute cadence without fetching optional activity',async()=>{
+ it('refreshes live metadata on a five-minute cadence without fetching optional activity',async()=>{
   vi.stubEnv('GITHUB_TOKEN','test-placeholder');
   const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify([repo])));vi.stubGlobal('fetch',fetcher);
   await syncMember('member-a',true);
   const claim=db.memberGitHubSummary.updateMany.mock.calls[0][0];
   const cutoff=claim.where.OR[1].fetchedAt.lte.getTime();
-  expect(Date.now()-cutoff).toBeGreaterThanOrEqual(60000);expect(Date.now()-cutoff).toBeLessThan(61000);
+  expect(Date.now()-cutoff).toBeGreaterThanOrEqual(300000);expect(Date.now()-cutoff).toBeLessThan(301000);
   expect(claim.where.OR[1].status).toBe('ready');expect(claim.data.status).toBe('refreshing');
   expect(fetcher).toHaveBeenCalledTimes(1);
  });
@@ -63,8 +63,26 @@ describe('automatic repository discovery',()=>{
   db.memberProfile.findMany.mockResolvedValue([{id:'new-member'}]);
   db.memberProfile.findUnique.mockResolvedValue(null);
   db.memberProfile.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
-  expect(await refreshCommunityRepositories({year:2029})).toEqual({pending:1,deferred:0,intervalSeconds:60});
+  expect(await refreshCommunityRepositories({year:2029})).toEqual({pending:1,deferred:0,intervalSeconds:300});
   expect(db.memberProfile.findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({isPublic:true,year:2029,github:{not:null}}),take:100}));
   expect(db.memberProfile.findUnique).toHaveBeenCalledWith({where:{id:'new-member'}});
+ });
+ it('warms due profiles only when requested and continues in batches until caught up',async()=>{
+  const now=Date.now();vi.useFakeTimers();vi.setSystemTime(now);
+  db.memberProfile.findUnique.mockResolvedValue(null);
+  db.memberProfile.findMany
+   .mockResolvedValueOnce(Array.from({length:100},(_,i)=>({id:`member-${i}`})))
+   .mockResolvedValueOnce([{id:'member-100'}])
+   .mockResolvedValueOnce([]);
+  requestRepositoryCacheWarmup();
+  expect(db.memberProfile.findMany).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(db.memberProfile.findMany).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(db.memberProfile.findMany).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(db.memberProfile.findMany).toHaveBeenCalledTimes(3);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(db.memberProfile.findMany).toHaveBeenCalledTimes(3);
  });
 });
