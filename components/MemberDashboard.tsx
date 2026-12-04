@@ -28,6 +28,7 @@ interface TabOption<T extends string> {
 
 interface MemberDashboardProps {
   member: Member;
+  avatarUrl?: string;
   onClose: () => void;
 }
 
@@ -113,6 +114,7 @@ function TabList<T extends string>({
 
 export default function MemberDashboard({
   member,
+  avatarUrl,
   onClose,
 }: MemberDashboardProps) {
   const dialogRef=useRef<HTMLDivElement>(null);
@@ -285,7 +287,7 @@ export default function MemberDashboard({
         <div className="grid min-w-0 grid-cols-1 gap-8 p-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-8 sm:p-8 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-10 lg:p-10">
           <div className="grid min-w-0 grid-cols-[112px_minmax(0,1fr)] items-start gap-x-4 self-start sm:flex sm:flex-col sm:items-center">
             <NextImage
-              src={member.github?`https://github.com/${encodeURIComponent(member.github)}.png`:"/favicon.ico"}
+              src={avatarUrl||(member.github?`https://github.com/${encodeURIComponent(member.github)}.png`:"/favicon.ico")}
               alt={member.name}
               width={160}
               height={160}

@@ -4,12 +4,14 @@ import { Member } from "@/types/member";
 
 interface MemberGridProps {
   members: Member[];
+  avatarUrls?: Record<string, string>;
   onMemberClick: (member: Member) => void;
   codeforcesRatings: CodeforcesRatings;
 }
 
 export default function MemberGrid({
   members,
+  avatarUrls,
   onMemberClick,
   codeforcesRatings,
 }: MemberGridProps) {
@@ -19,6 +21,7 @@ export default function MemberGrid({
         <MemberCard
           key={member.id || member.github || member.name}
           member={member}
+          avatarUrl={member.id ? avatarUrls?.[member.id] : undefined}
           onClick={onMemberClick}
           codeforcesRating={
             member.codeforces

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 
 import SearchBar from "@/components/SearchBar";
@@ -123,6 +123,28 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [selectedYear, setSelectedYear] = useState<number | "All">("All");
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
+  const avatarUrlsRef = useRef(new Set<string>());
+  const avatarRequest = useRef<AbortController | null>(null);
+  const memberRequest = useRef(0);
+  useEffect(() => () => {
+    avatarRequest.current?.abort();
+    for (const url of avatarUrlsRef.current.values()) URL.revokeObjectURL(url);
+  }, []);
+  const refreshAvatar = useCallback(async (memberId: string, github: string) => {
+    avatarRequest.current?.abort();
+    const request = new AbortController();
+    avatarRequest.current = request;
+    try {
+      const response = await fetch(`/api/avatar/${encodeURIComponent(github)}`, { cache: "no-store", signal: request.signal });
+      if (!response.ok) return;
+      const url = URL.createObjectURL(await response.blob());
+      if (request.signal.aborted) { URL.revokeObjectURL(url); return; }
+      avatarUrlsRef.current.add(url);
+      setAvatarUrls(current => ({ ...current, [memberId]: url }));
+    } catch {}
+    finally { if (avatarRequest.current === request) avatarRequest.current = null; }
+  }, []);
   const [activeTab, setActiveTab] = useState<Tab>("directory");
   const codeforcesRatings = useCodeforcesRatings();
 
@@ -183,14 +205,24 @@ export default function Home() {
   const currentPage=Math.min(page,pageCount);
   const pageMembers=filteredMembers.slice((currentPage-1)*60,currentPage*60);
   const openMember=async(memberId:string)=>{
+    const request=++memberRequest.current;
     const cached=allMembers.find(member=>member.id===memberId);
-    if(cached){setSelectedMember(cached);return;}
+    if(cached){
+      setSelectedMember(cached);
+      if(cached.github)void refreshAvatar(memberId,cached.github);
+    }
     try{
       const api=process.env.NEXT_PUBLIC_API_URL||"http://localhost:4000";
       const response=await fetch(`${api}/api/members/${encodeURIComponent(memberId)}`,{cache:"no-store"});
-      if(response.ok)setSelectedMember(await response.json() as Member);
+      if(response.ok){
+        const fresh=await response.json() as Member;
+        if(fresh.github&&fresh.github!==cached?.github)void refreshAvatar(memberId,fresh.github);
+        setAllMembers(current=>current.map(member=>member.id===memberId?fresh:member));
+        setSelectedMember(current=>current?.id===memberId?fresh:!cached&&request===memberRequest.current?fresh:current);
+      }
     }catch{}
   };
+  const closeMember=()=>{memberRequest.current++;setSelectedMember(null)};
   const changeTab=(tab:Tab)=>{
     setActiveTab(tab);
     setSearch("");
@@ -316,7 +348,7 @@ export default function Home() {
             {error&&allMembers.length>0?<p role="alert" className="mt-4 font-mono text-sm text-[#E0A35B]">{error} Showing the last available results.</p>:null}
             {loading&&allMembers.length>0?<p role="status" className="mt-3 font-mono text-xs text-[#6E7F9E]">{retrying?"Showing saved directory while reconnecting…":"Showing saved directory while updating…"}</p>:null}
             {!total&&<p className="mt-8 font-mono text-[#9AA8C7]">No members match these filters.</p>}
-            {activeTab==='linkedin'?<section aria-label="LinkedIn directory" className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">{pageMembers.map(m=><article key={m.id} className="flex gap-4 border border-[#2B3A52] bg-[#1A2233] p-5 font-mono"><Image unoptimized src={m.github?`https://github.com/${encodeURIComponent(m.github)}.png?size=80`:'/favicon.ico'} alt="" width={48} height={48} className="size-12 shrink-0 border border-[#2B3A52]"/><div className="min-w-0"><h2 className="truncate text-base font-semibold">{m.id?<button type="button" onClick={()=>void openMember(m.id!)} className="cursor-pointer text-left transition-colors hover:text-[#8BC5FF]">{m.name}</button>:m.name}</h2><p className="text-sm text-[#9AA8C7]">Batch {m.year}</p><a href={m.linkedin!} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center border border-[#2B3A52] sm:min-h-0 px-3 py-2 text-sm text-[#8CDEFF] transition-colors hover:border-[#38BDF8] hover:bg-[#102D42] focus-visible:outline-2 focus-visible:outline-[#38BDF8]">Open LinkedIn</a></div></article>)}</section>:<MemberGrid members={pageMembers} onMemberClick={setSelectedMember} codeforcesRatings={codeforcesRatings}/>}
+            {activeTab==='linkedin'?<section aria-label="LinkedIn directory" className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">{pageMembers.map(m=><article key={m.id} className="flex gap-4 border border-[#2B3A52] bg-[#1A2233] p-5 font-mono"><Image unoptimized src={m.github?`https://github.com/${encodeURIComponent(m.github)}.png?size=80`:'/favicon.ico'} alt="" width={48} height={48} className="size-12 shrink-0 border border-[#2B3A52]"/><div className="min-w-0"><h2 className="truncate text-base font-semibold">{m.id?<button type="button" onClick={()=>void openMember(m.id!)} className="cursor-pointer text-left transition-colors hover:text-[#8BC5FF]">{m.name}</button>:m.name}</h2><p className="text-sm text-[#9AA8C7]">Batch {m.year}</p><a href={m.linkedin!} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center border border-[#2B3A52] sm:min-h-0 px-3 py-2 text-sm text-[#8CDEFF] transition-colors hover:border-[#38BDF8] hover:bg-[#102D42] focus-visible:outline-2 focus-visible:outline-[#38BDF8]">Open LinkedIn</a></div></article>)}</section>:<MemberGrid members={pageMembers} avatarUrls={avatarUrls} onMemberClick={member=>{if(member.id)void openMember(member.id)}} codeforcesRatings={codeforcesRatings}/>}
             <div className="mt-6 flex flex-wrap items-center gap-4 font-mono text-xs text-[#9AA8C7]"><button className={control} disabled={currentPage===1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Previous</button><span aria-live="polite">{resultRange(currentPage,60,total)}<span className="ml-3 text-[#6E7F9E]">Page {currentPage} of {pageCount}</span></span><button className={control} disabled={currentPage>=pageCount} onClick={()=>setPage(p=>Math.min(pageCount,p+1))}>Next</button></div></>}
 
           </>
@@ -328,7 +360,8 @@ export default function Home() {
           <MemberDashboard
             key={selectedMember.github}
             member={selectedMember}
-            onClose={() => setSelectedMember(null)}
+            avatarUrl={selectedMember.id ? avatarUrls[selectedMember.id] : undefined}
+            onClose={closeMember}
           />
         )}
       </div>

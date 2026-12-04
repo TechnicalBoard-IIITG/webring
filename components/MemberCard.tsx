@@ -9,6 +9,7 @@ import { Member } from "@/types/member";
 
 interface MemberCardProps {
   member: Member;
+  avatarUrl?: string;
   onClick: (member: Member) => void;
   codeforcesRating?: CodeforcesRating;
   style?: React.CSSProperties;
@@ -16,6 +17,7 @@ interface MemberCardProps {
 
 export default function MemberCard({
   member,
+  avatarUrl,
   onClick,
   codeforcesRating,
   style,
@@ -56,7 +58,7 @@ export default function MemberCard({
     >
       <div className="mb-3 flex items-start justify-between">
         <Image
-          src={member.github?`https://github.com/${encodeURIComponent(member.github)}.png`:"/favicon.ico"}
+          src={avatarUrl||(member.github?`https://github.com/${encodeURIComponent(member.github)}.png`:"/favicon.ico")}
           alt={member.name}
           width={48}
           height={48}
