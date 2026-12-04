@@ -11,7 +11,7 @@ export class BannerStorageError extends Error {
  }
 }
 
-const s3Required = ['S3_BUCKET','S3_PUBLIC_URL','S3_REGION','AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY'] as const;
+const s3Required = ['S3_BUCKET','AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY'] as const;
 const describe = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export function imageType(bytes: Buffer): { extension: string; mime: string } | null {
@@ -33,9 +33,12 @@ export async function storeBanner(ownerId: string, bytes: Buffer, mime: string) 
   let origin: URL;
   let s3: S3Client;
   try {
-   origin = new URL(process.env.S3_PUBLIC_URL!);
+   const endpoint = process.env.S3_ENDPOINT || process.env.AWS_ENDPOINT_URL_S3;
+   const region = process.env.S3_REGION || process.env.AWS_REGION;
+   if (!region) throw Error('S3_REGION or AWS_REGION is required');
+   origin = new URL(process.env.S3_PUBLIC_URL || `${endpoint?.replace(/\/$/,'')}/${process.env.S3_BUCKET}`);
    if (origin.protocol !== 'https:') throw Error('S3_PUBLIC_URL must use HTTPS');
-   s3 = new S3Client({region:process.env.S3_REGION, endpoint:process.env.S3_ENDPOINT || undefined, forcePathStyle:process.env.S3_FORCE_PATH_STYLE === 'true'});
+   s3 = new S3Client({region, endpoint, forcePathStyle:process.env.AWS_ENDPOINT_URL_S3 ? true : process.env.S3_FORCE_PATH_STYLE === 'true'});
   } catch (error) {
    throw new BannerStorageError('Banner storage is not configured', describe(error), {cause:error});
   }
