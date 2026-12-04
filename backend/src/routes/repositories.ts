@@ -46,8 +46,8 @@ repositoriesRouter.get('/showcase',async(req,res,next)=>{try{
  }).filter(entry=>entry.repositories.length>0);
  entries.sort((a,b)=>q.sort==='forks'?b.forks-a.forks||a.member.name.localeCompare(b.member.name):q.sort==='pushed'?(b.pushedAt?.getTime()??0)-(a.pushedAt?.getTime()??0)||a.member.name.localeCompare(b.member.name):b.stars-a.stars||a.member.name.localeCompare(b.member.name));
  const total=entries.length;
- res.setHeader('Cache-Control','no-store');
- res.json({items:entries.slice((q.page-1)*q.limit,q.page*q.limit).map(({pushedAt:_pushedAt,...entry})=>entry),total,page:q.page,limit:q.limit,languages});
+ res.setHeader('Cache-Control','public, max-age=0, s-maxage=300, stale-while-revalidate=10800');
+ res.json({items:entries.slice((q.page-1)*q.limit,q.page*q.limit).map(entry=>({member:entry.member,repositories:entry.repositories,stars:entry.stars,forks:entry.forks})),total,page:q.page,limit:q.limit,languages});
 }catch(error){next(error)}});
 
 repositoriesRouter.get('/showcase/picks',requireAuth,async(req,res,next)=>{try{

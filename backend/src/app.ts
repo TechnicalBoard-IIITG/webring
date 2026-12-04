@@ -8,7 +8,7 @@ import connectPgSimple from 'connect-pg-simple';
 import { Pool } from 'pg';
 import { createApiLimits } from './lib/rate-limit.js';
 import { requestRepositoryCacheWarmup } from './lib/github.js';
-import { afterSuccessfulUserApiRequest } from './lib/request-activity.js';
+import { afterSuccessfulRepositoryRequest } from './lib/request-activity.js';
 import { prisma } from './lib/db.js';
 import { ZodError } from 'zod';
 import { config,origins } from './lib/config.js';
@@ -34,7 +34,7 @@ app.use(helmet({crossOriginResourcePolicy:{policy:'cross-origin'}}));
 app.use(compression());
 app.use(cors({origin(origin,callback){if(!origin||origins.includes(origin))return callback(null,true);callback(new Error('Origin not allowed'));},credentials:true}));
 app.use((_req,res,next)=>{if(draining){res.status(503).set('Connection','close').set('Retry-After','5').json({error:'Service restarting. Please retry.'});return;}next();});
-app.use(afterSuccessfulUserApiRequest(requestRepositoryCacheWarmup));
+app.use(afterSuccessfulRepositoryRequest(requestRepositoryCacheWarmup));
 // Health probes must remain available even when a client's API quota is exhausted.
 app.get('/api/health',(_req,res)=>res.json({status:'ok'}));
 app.get('/api/ready',async(_req,res)=>{

@@ -37,7 +37,7 @@ export default function Repositories({years,account,onMemberClick}:{years:number
    let delay=300000;
    try{
     const result=await loadRepositories(q.toString(),{live:true});
-    if(active){setData(result);setError('');const lastPage=Math.max(1,Math.ceil(result.total/24));if(page>lastPage)setPage(lastPage);delay=(result.refresh?.intervalSeconds??300)*1000;if(result.refresh?.pending)delay=3000;}
+    if(active){setData(result);setError('');const lastPage=Math.max(1,Math.ceil(result.total/24));if(page>lastPage)setPage(lastPage);delay=(result.refresh?.intervalSeconds??300)*1000;if(result.refresh?.pending)delay=15000;}
    }catch(e){if(active)setError((e as Error).message);}
    finally{busy=false;if(active){setLoading(false);setUpdating(false);const startedAt=manualRefreshStartedAt.current;if(startedAt!==null){if(manualRefreshTimer.current)clearTimeout(manualRefreshTimer.current);manualRefreshTimer.current=setTimeout(()=>{manualRefreshStartedAt.current=null;setManualRefreshing(false)},Math.max(0,5000-(Date.now()-startedAt)));}timer=setTimeout(()=>void load(),delay);}}
   };

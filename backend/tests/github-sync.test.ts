@@ -67,17 +67,18 @@ describe('automatic repository discovery',()=>{
   expect(db.memberProfile.findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({isPublic:true,year:2029,github:{not:null}}),take:100}));
   expect(db.memberProfile.findUnique).toHaveBeenCalledWith({where:{id:'new-member'}});
  });
- it('warms due profiles only when requested and continues in batches until caught up',async()=>{
+ it('warms due profiles only when requested and continues in small batches until caught up',async()=>{
   const now=Date.now();vi.useFakeTimers();vi.setSystemTime(now);
   db.memberProfile.findUnique.mockResolvedValue(null);
   db.memberProfile.findMany
-   .mockResolvedValueOnce(Array.from({length:100},(_,i)=>({id:`member-${i}`})))
-   .mockResolvedValueOnce([{id:'member-100'}])
+   .mockResolvedValueOnce(Array.from({length:4},(_,i)=>({id:`member-${i}`})))
+   .mockResolvedValueOnce([{id:'member-4'}])
    .mockResolvedValueOnce([]);
   requestRepositoryCacheWarmup();
   expect(db.memberProfile.findMany).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(0);
   expect(db.memberProfile.findMany).toHaveBeenCalledTimes(1);
+  expect(db.memberProfile.findMany.mock.calls[0][0].take).toBe(4);
   await vi.advanceTimersByTimeAsync(60000);
   expect(db.memberProfile.findMany).toHaveBeenCalledTimes(2);
   await vi.advanceTimersByTimeAsync(60000);

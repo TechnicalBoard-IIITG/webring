@@ -8,6 +8,7 @@ import SearchBar from "@/components/SearchBar";
 import Select from "@/components/Select";
 import RepositoryLanguage, { languageColor } from "@/components/RepositoryLanguage";
 import type { ProjectPickOptions, ProjectShowcasePage, Repository } from "@/types/repository";
+import { readPublicSnapshot, writePublicSnapshot } from "@/lib/public-snapshot";
 
 const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const control = "mobile-target min-h-11 min-w-0 border border-[#2B3A52] bg-[#1A2233] px-3 py-2 font-mono text-base text-[#9AA8C7] transition-colors enabled:cursor-pointer enabled:hover:border-[#62D6A7] enabled:hover:text-[#A2F0CF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62D6A7] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 sm:text-xs";
@@ -72,22 +73,40 @@ export default function ProjectShowcase({ years, account, onMemberClick }: { yea
 
   useEffect(() => {
     const controller = new AbortController();
+    let timeout:ReturnType<typeof setTimeout>|undefined;
+    let timedOut = false;
     const query = new URLSearchParams({ page: String(page), limit: String(pageSize), sort });
     if (debouncedSearch.trim()) query.set("search", debouncedSearch.trim());
     if (year) query.set("year", year);
     if (language) query.set("language", language);
-    setLoading(true);
-    setError("");
-    fetch(`${api}/api/repositories/showcase?${query}`, { cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        const result = await response.json();
-        if (!response.ok) throw Error(result.error || "Could not load the project showcase");
-        return result as ProjectShowcasePage;
-      })
-      .then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load the project showcase"); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    const useSnapshot = !debouncedSearch.trim() && !year && !language && sort === "stars" && page === 1;
+    const snapshot = useSnapshot ? readPublicSnapshot<ProjectShowcasePage>("iiitg:project-showcase:v1") : null;
+    const startTimer = setTimeout(() => {
+      if (controller.signal.aborted) return;
+      if (snapshot) setData(snapshot);
+      setLoading(true);
+      setError("");
+      timeout=setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
+      void fetch(`${api}/api/repositories/showcase?${query}`, { signal: controller.signal })
+        .then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw Error(result.error || "Could not load the project showcase");
+          return result as ProjectShowcasePage;
+        })
+        .then(result => {
+          if (controller.signal.aborted) return;
+          setData(result);
+          if (useSnapshot) writePublicSnapshot("iiitg:project-showcase:v1", result);
+        })
+        .catch(reason => {
+          if (!controller.signal.aborted || timedOut) setError(snapshot ? "Could not refresh right now. Showing saved projects." : reason instanceof Error ? reason.message : "Could not load the project showcase");
+        })
+        .finally(() => {
+          if(timeout)clearTimeout(timeout);
+          if (!controller.signal.aborted || timedOut) setLoading(false);
+        });
+    }, 0);
+    return () => { clearTimeout(startTimer); if(timeout)clearTimeout(timeout); controller.abort(); };
   }, [debouncedSearch, year, language, sort, page, reload]);
 
   const loadPickerOptions = useCallback(async () => {
@@ -107,8 +126,6 @@ export default function ProjectShowcase({ years, account, onMemberClick }: { yea
       setPickerLoading(false);
     }
   }, [hasProfile]);
-
-  useEffect(() => { void loadPickerOptions(); }, [loadPickerOptions]);
 
   const openPicker = async () => {
     setPickerOpen(true);
@@ -157,7 +174,7 @@ export default function ProjectShowcase({ years, account, onMemberClick }: { yea
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-2xl font-bold text-[#F1F5FF]">Project showcase by IIITG members</h2>
         <button type="button" onClick={() => void openPicker()} className="mobile-target min-h-11 shrink-0 cursor-pointer border border-[#62D6A7] bg-[#142D28] px-5 py-2.5 text-sm font-semibold text-[#A2F0CF] transition-colors hover:bg-[#1A3A31] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62D6A7]">
-          {pickerOptions?.selectedRepositoryIds.length ? "Edit your picks" : "Add your Project"}
+          {pickerOptions?.selectedRepositoryIds.length ? "Edit your picks" : "Choose projects"}
         </button>
       </div>
 
@@ -170,6 +187,7 @@ export default function ProjectShowcase({ years, account, onMemberClick }: { yea
 
       {error ? <p role="alert" className="mt-5 text-sm text-[#E0A35B]">{error}</p> : null}
       {loading && !data ? <p role="status" className="mt-6 text-sm">Loading project showcase...</p> : null}
+      {loading && data ? <p role="status" className="mt-3 text-xs">Showing saved projects while updating...</p> : null}
       {data ? <>
         <p className="mt-5 text-xs">{data.total} members featuring projects</p>
         {!data.items.length && !loading ? <p className="mt-8 border border-[#2B3A52] bg-[#1A2233] p-8 text-center text-sm">No featured projects match these filters yet.</p> : null}

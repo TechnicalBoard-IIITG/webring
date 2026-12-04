@@ -122,6 +122,7 @@ export async function refreshCommunityRepositories(options:{member?:string;year?
 }
 
 const WARMUP_INTERVAL=60*1000;
+const WARMUP_BATCH_SIZE=4;
 let warming=false;
 let warmupTimer:ReturnType<typeof setTimeout>|undefined;
 let lastWarmupAt=0;
@@ -138,7 +139,7 @@ async function warmRepositoryCache(){
  warming=true;lastWarmupAt=Date.now();
  let hasDue=false;
  try{
-  const due=await prisma.memberProfile.findMany({where:{isPublic:true,github:{not:null},OR:[{githubSummary:null},{githubSummary:repositoryRefreshDue()}]},select:{id:true},orderBy:{id:'asc'},take:100});
+  const due=await prisma.memberProfile.findMany({where:{isPublic:true,github:{not:null},OR:[{githubSummary:null},{githubSummary:repositoryRefreshDue()}]},select:{id:true},orderBy:{id:'asc'},take:WARMUP_BATCH_SIZE});
   for(const member of due)enqueueMember(member.id);
   hasDue=due.length>0;
  }catch(error){
