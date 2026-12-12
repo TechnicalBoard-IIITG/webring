@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState, useRef, type ReactNode } from "react";
-import NextImage from "next/image";
+import MemberAvatar from "./MemberAvatar";
 
 import { X, ExternalLink } from "lucide-react";
 import { FaGithub, FaLinkedin } from "react-icons/fa";
@@ -286,13 +286,12 @@ export default function MemberDashboard({
 
         <div className="grid min-w-0 grid-cols-1 gap-8 p-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-8 sm:p-8 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-10 lg:p-10">
           <div className="grid min-w-0 grid-cols-[112px_minmax(0,1fr)] items-start gap-x-4 self-start sm:flex sm:flex-col sm:items-center">
-            <NextImage
-              src={avatarUrl||(member.github?`https://github.com/${encodeURIComponent(member.github)}.png`:"/favicon.ico")}
+            <MemberAvatar
+              github={member.github}
+              avatarUrl={avatarUrl}
               alt={member.name}
-              width={160}
-              height={160}
-              unoptimized
-              className="-mt-16 size-28 rounded-full border-4 border-[#1A2333] object-cover sm:-mt-24 sm:mb-6 sm:size-40"
+              size={160}
+              className="-mt-16 size-28 rounded-full object-cover sm:-mt-24 sm:mb-6 sm:size-40"
             />
 
             <div className="min-w-0 w-full sm:px-1">

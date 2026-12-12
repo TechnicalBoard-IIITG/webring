@@ -22,11 +22,8 @@ const storage = new S3Client({
 function bannerKey(value: string): string | null {
   try {
     const path = new URL(value).pathname;
-    const prefix = `/${bucket}/`;
-    const offset = path.indexOf(prefix);
-    if (offset < 0) return null;
-    const key = path.slice(offset + prefix.length);
-    return key.startsWith("banners/") ? key : null;
+    // The uploader appends banners/<owner>/<file> to either public URL format.
+    return path.match(/\/(banners\/[^/]+\/[^/]+)$/)?.[1] ?? null;
   } catch {
     return null;
   }
@@ -77,7 +74,7 @@ export async function cleanupBanners(dryRun = false) {
   return { scanned, skippedCurrent, skippedRecent, deleted, deletedBytes, dryRun };
 }
 
-export default {
+const handler = {
   async fetch(request: Request): Promise<Response> {
     const parsed = await parseTriggerDelivery(request);
     if (!parsed.ok) {
@@ -100,3 +97,5 @@ export default {
     }
   },
 };
+
+export default handler;

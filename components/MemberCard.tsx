@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import MemberAvatar from "./MemberAvatar";
 import { ExternalLink } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
 import { codeforcesRankColor } from "@/lib/codeforces-rank";
@@ -57,13 +57,12 @@ export default function MemberCard({
       `}
     >
       <div className="mb-3 flex items-start justify-between">
-        <Image
-          src={avatarUrl||(member.github?`https://github.com/${encodeURIComponent(member.github)}.png`:"/favicon.ico")}
+        <MemberAvatar
+          github={member.github}
+          avatarUrl={avatarUrl}
           alt={member.name}
-          width={48}
-          height={48}
-          className="size-12 border border-[#2B3A52] object-cover"
-          unoptimized
+          size={48}
+          className="size-12 object-cover"
         />
 
         <a

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import MemberAvatar from "../components/MemberAvatar";
 
 import SearchBar from "@/components/SearchBar";
 import MemberFilters, { ProfileFilters } from "@/components/MemberFilters";
@@ -292,18 +292,16 @@ export default function Home() {
             >
               {account ? (
                 <>
-                  {account.profile?.github ? (
-                    <Image
-                      width={32}
-                      height={32}
-                      unoptimized
-                      src={`https://github.com/${encodeURIComponent(account.profile.github)}.png?size=80`}
+                  {account.profile ? (
+                    <MemberAvatar
+                      size={32}
+                      github={account.profile.github}
                       alt="Your profile"
-                      className="size-8 rounded-full border border-[#5B8CFF] object-cover"
+                      className="size-8 rounded-full object-cover"
                     />
                   ) : (
                     <span className="flex size-8 items-center justify-center rounded-full border border-[#5B8CFF] bg-[#20314D] text-[#8BC5FF]">
-                      {(account.profile?.name || account.email).charAt(0).toUpperCase()}
+                      {account.email.charAt(0).toUpperCase()}
                     </span>
                   )}
                   <span>{account.profile ? "Profile" : "Complete profile"}</span>
@@ -348,7 +346,7 @@ export default function Home() {
             {error&&allMembers.length>0?<p role="alert" className="mt-4 font-mono text-sm text-[#E0A35B]">{error} Showing the last available results.</p>:null}
             {loading&&allMembers.length>0?<p role="status" className="mt-3 font-mono text-xs text-[#6E7F9E]">{retrying?"Showing saved directory while reconnecting…":"Showing saved directory while updating…"}</p>:null}
             {!total&&<p className="mt-8 font-mono text-[#9AA8C7]">No members match these filters.</p>}
-            {activeTab==='linkedin'?<section aria-label="LinkedIn directory" className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">{pageMembers.map(m=><article key={m.id} className="flex gap-4 border border-[#2B3A52] bg-[#1A2233] p-5 font-mono"><Image unoptimized src={m.github?`https://github.com/${encodeURIComponent(m.github)}.png?size=80`:'/favicon.ico'} alt="" width={48} height={48} className="size-12 shrink-0 border border-[#2B3A52]"/><div className="min-w-0"><h2 className="truncate text-base font-semibold">{m.id?<button type="button" onClick={()=>void openMember(m.id!)} className="cursor-pointer text-left transition-colors hover:text-[#8BC5FF]">{m.name}</button>:m.name}</h2><p className="text-sm text-[#9AA8C7]">Batch {m.year}</p><a href={m.linkedin!} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center border border-[#2B3A52] sm:min-h-0 px-3 py-2 text-sm text-[#8CDEFF] transition-colors hover:border-[#38BDF8] hover:bg-[#102D42] focus-visible:outline-2 focus-visible:outline-[#38BDF8]">Open LinkedIn</a></div></article>)}</section>:<MemberGrid members={pageMembers} avatarUrls={avatarUrls} onMemberClick={member=>{if(member.id)void openMember(member.id)}} codeforcesRatings={codeforcesRatings}/>}
+            {activeTab==='linkedin'?<section aria-label="LinkedIn directory" className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">{pageMembers.map(m=><article key={m.id} className="flex gap-4 border border-[#2B3A52] bg-[#1A2233] p-5 font-mono"><MemberAvatar github={m.github} alt="" size={48} className="size-12 shrink-0 object-cover"/><div className="min-w-0"><h2 className="truncate text-base font-semibold">{m.id?<button type="button" onClick={()=>void openMember(m.id!)} className="cursor-pointer text-left transition-colors hover:text-[#8BC5FF]">{m.name}</button>:m.name}</h2><p className="text-sm text-[#9AA8C7]">Batch {m.year}</p><a href={m.linkedin!} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center border border-[#2B3A52] sm:min-h-0 px-3 py-2 text-sm text-[#8CDEFF] transition-colors hover:border-[#38BDF8] hover:bg-[#102D42] focus-visible:outline-2 focus-visible:outline-[#38BDF8]">Open LinkedIn</a></div></article>)}</section>:<MemberGrid members={pageMembers} avatarUrls={avatarUrls} onMemberClick={member=>{if(member.id)void openMember(member.id)}} codeforcesRatings={codeforcesRatings}/>}
             <div className="mt-6 flex flex-wrap items-center gap-4 font-mono text-xs text-[#9AA8C7]"><button className={control} disabled={currentPage===1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Previous</button><span aria-live="polite">{resultRange(currentPage,60,total)}<span className="ml-3 text-[#6E7F9E]">Page {currentPage} of {pageCount}</span></span><button className={control} disabled={currentPage>=pageCount} onClick={()=>setPage(p=>Math.min(pageCount,p+1))}>Next</button></div></>}
 
           </>

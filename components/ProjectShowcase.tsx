@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Image from "next/image";
+import MemberAvatar from "./MemberAvatar";
 import Link from "next/link";
 import { ExternalLink, GitFork, Star, X } from "lucide-react";
 import SearchBar from "@/components/SearchBar";
@@ -195,7 +195,7 @@ export default function ProjectShowcase({ years, account, onMemberClick }: { yea
           {data.items.map(entry => <article key={entry.member.id} className="min-w-0 border border-[#34465F] bg-[#1A2233] p-5 shadow-lg shadow-black/10 sm:p-7">
             <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#34465F] pb-4">
               <div className="flex min-w-0 items-center gap-3">
-                {entry.member.github ? <Image unoptimized src={`https://github.com/${encodeURIComponent(entry.member.github)}.png?size=96`} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full border border-[#40546E] object-cover" /> : <span className="flex size-12 shrink-0 items-center justify-center border border-[#40546E] bg-[#20314D] text-lg text-[#B8D6FF]">{entry.member.name.charAt(0).toUpperCase()}</span>}
+                <MemberAvatar github={entry.member.github} alt="" size={48} className="size-12 shrink-0 rounded-full object-cover" />
                 <div className="min-w-0">
                   <button type="button" className="block max-w-full cursor-pointer truncate text-left text-lg font-bold text-[#F1F5FF] hover:text-[#8BC5FF]" onClick={() => onMemberClick(entry.member.id)}>{entry.member.name}</button>
                   <p className="text-xs text-[#8593B2]">Batch {entry.member.year}</p>

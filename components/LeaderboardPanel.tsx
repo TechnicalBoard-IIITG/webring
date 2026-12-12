@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import MemberAvatar from "./MemberAvatar";
 import { useState, type ReactNode } from "react";
 
 import type { LeaderboardEntry } from "@/types/leaderboard";
@@ -93,13 +93,11 @@ export default function LeaderboardPanel({
                 {entry.rank}
               </span>
 
-              <Image
-                src={`https://github.com/${entry.github}.png`}
+              <MemberAvatar
+                github={entry.github}
                 alt=""
-                width={40}
-                height={40}
-                unoptimized
-                className="size-10 shrink-0 rounded-full border border-[#2B3A52] object-cover"
+                size={40}
+                className="size-10 shrink-0 rounded-full object-cover"
               />
 
               <span className="min-w-0 flex-1">
