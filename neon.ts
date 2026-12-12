@@ -7,6 +7,20 @@ export default defineConfig({
     // Banners are served directly to visitors.
     uploads: { access: "public_read" },
   },
+  functions: {
+    bannercleanup: {
+      name: "Banner cleanup",
+      source: "functions/banner-cleanup.ts",
+    },
+  },
+  triggers: {
+    "clean-old-banners": {
+      type: "schedule",
+      function: "bannercleanup",
+      cron: "0 0 */5 * *",
+      enabled: true,
+    },
+  },
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {
